@@ -1,8 +1,13 @@
 import { Resend } from 'resend';
 import { config } from './config.js';
 
-const resend = config.resendKey ? new Resend(config.resendKey) : null;
-if (!resend) console.warn('[mail] RESEND_API_KEY not set — emails are printed to the console instead of being sent.');
+// Provider order: Brevo (HTTPS API — works on hosts that block SMTP, sends to any address
+// from a verified sender, no domain needed) → Resend → console.
+const brevo = config.brevoKey && config.brevoSender ? { key: config.brevoKey, sender: config.brevoSender } : null;
+const resend = !brevo && config.resendKey ? new Resend(config.resendKey) : null;
+export const mailProvider = brevo ? 'Brevo' : resend ? 'Resend' : 'console';
+if (config.brevoKey && !config.brevoSender) console.warn('[mail] BREVO_API_KEY is set but BREVO_SENDER_EMAIL is empty — Brevo is off.');
+if (mailProvider === 'console') console.warn('[mail] no email provider set — emails are printed to the console instead of being sent.');
 
 const inr = n => '₹' + Math.round(n).toLocaleString('en-IN');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -15,6 +20,18 @@ const layout = (title, body) => `<!doctype html><html><body style="margin:0;back
 </table></td></tr></table></body></html>`;
 
 export async function sendMail({ to, subject, html, text }) {
+  if (brevo) {
+    try {
+      const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: { 'api-key': brevo.key, 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ sender: { name: 'Casa Fornella Pizzeria', email: brevo.sender }, to: [{ email: to }], subject, htmlContent: html, textContent: text }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!r.ok) { console.error('[mail] Brevo', r.status, (await r.text()).slice(0, 300)); return { ok: false }; }
+      return { ok: true };
+    } catch (e) { console.error('[mail] Brevo', e.message); return { ok: false }; }
+  }
   if (!resend) { console.log(`[mail:console] to=${to} | ${subject}\n${text}\n`); return { ok: true, console: true }; }
   try {
     const { error } = await resend.emails.send({ from: config.mailFrom, to, subject, html, text });

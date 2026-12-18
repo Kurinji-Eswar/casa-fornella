@@ -20,6 +20,9 @@ export const config = {
   accessSecret: secret('JWT_SECRET'),
   refreshSecret: secret('JWT_REFRESH_SECRET'),
   resendKey: env.RESEND_API_KEY || '',
+  brevoKey: env.BREVO_API_KEY || '',
+  // Brevo sender: a sender email you verified in Brevo (Senders, Domains & Dedicated IPs → Senders). A Gmail address works.
+  brevoSender: env.BREVO_SENDER_EMAIL || '',
   mailFrom: env.MAIL_FROM || 'Casa Fornella Pizzeria <onboarding@resend.dev>',
   storeInbox: env.STORE_INBOX || '',
   stockAlertTo: (env.STOCK_ALERT_EMAIL || '').split(',').map(s => s.trim()).filter(Boolean), // empty = every staff account
