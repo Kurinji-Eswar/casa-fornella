@@ -1,0 +1,27 @@
+@tailwind base; @tailwind components; @tailwind utilities;
+:root{color-scheme:light}
+html{scroll-behavior:smooth}
+body{@apply bg-paper text-ink font-sans antialiased; overflow-x:hidden}
+h1,h2,h3,.font-display{font-family:'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:-.025em}
+::selection{background:#ff5a1f;color:#fff}
+:focus-visible{outline:2px solid #ff5a1f;outline-offset:3px;border-radius:8px}
+@layer components{
+  .btn{@apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 font-semibold text-[15px] transition-colors duration-200 select-none disabled:opacity-50 disabled:pointer-events-none}
+  .btn-fire{@apply btn bg-fire text-white hover:bg-[#ff6e3a] shadow-glow}
+  .btn-dark{@apply btn bg-ink text-cream hover:bg-char2}
+  .btn-ghost{@apply btn border border-ink/15 hover:bg-ink/5}
+  .btn-ghost-light{@apply btn border border-white/20 text-white hover:bg-white/10}
+  .chip{@apply inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold tracking-wide}
+  .field{@apply w-full rounded-2xl border border-ink/12 bg-white px-4 py-3.5 outline-none transition focus:border-fire focus:ring-4 focus:ring-fire/15}
+  .label{@apply mb-1.5 block text-sm font-semibold text-ink/70}
+  .container-x{@apply mx-auto w-full max-w-[1280px] px-5 md:px-8}
+  .eyebrow{@apply text-xs font-bold uppercase tracking-[.22em] text-fire}
+  .section{@apply py-20 md:py-28}
+  .h2{@apply text-4xl font-extrabold leading-[1.02] md:text-5xl lg:text-6xl}
+  .h1{@apply text-5xl font-extrabold leading-[.98] md:text-6xl lg:text-7xl}
+  .card{@apply rounded-xl3 bg-white shadow-soft}
+}
+.no-scrollbar::-webkit-scrollbar{display:none}.no-scrollbar{scrollbar-width:none}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+@keyframes forno-spin{to{transform:rotate(360deg)}}

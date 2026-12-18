@@ -1,0 +1,10 @@
+{
+  "name": "casa-fornella-pizzeria",
+  "private": true,
+  "description": "Casa Fornella Pizzeria — React + Express + MongoDB + Razorpay. One service: the API serves the built site.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "npm --prefix client ci --include=dev && npm --prefix client run build && npm --prefix server ci --omit=dev",
+    "start": "npm --prefix server start"
+  }
+}
