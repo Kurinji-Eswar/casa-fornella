@@ -4,7 +4,7 @@
   "description": "Casa Fornella Pizzeria — React + Express + MongoDB + Razorpay. One service: the API serves the built site.",
   "engines": { "node": ">=20" },
   "scripts": {
-    "build": "npm --prefix client ci --include=dev && npm --prefix client run build && npm --prefix server ci --omit=dev",
+    "build": "npm --prefix client ci --include=dev && npm --prefix client run build && npm --prefix server install --omit=dev --no-audit --no-fund",
     "start": "npm --prefix server start"
   }
 }
