@@ -11,7 +11,7 @@ import { mails } from './mail.js';
 
 /* ---------- sessions: short-lived access cookie + rotating refresh cookie (both httpOnly) ---------- */
 export const ACCESS = 'cf_at', REFRESH = 'cf_rt';
-const base = () => ({ httpOnly: true, sameSite: 'lax', secure: config.prod });
+const base = () => ({ httpOnly: true, sameSite: 'lax', secure: config.cookieSecure });
 export function setSession(res, user) {
   const access = jwt.sign({ sub: user.id, role: user.role, v: user.tokenVersion }, config.accessSecret, { expiresIn: '15m' });
   const refresh = jwt.sign({ sub: user.id, v: user.tokenVersion }, config.refreshSecret, { expiresIn: '30d' });
