@@ -8,21 +8,28 @@
 
 A full-stack pizza ordering site for a wood-fired pizzeria in Tiruchirappalli, Tamil Nadu: a 3D menu and pizza builder, real accounts, Razorpay payments, live order tracking and a staff dashboard with inventory.
 
-**Live:** https://casa-fornella-pizzeria.duckdns.org
+**Live site:** https://casa-fornella-pizzeria.duckdns.org
 
----
+![Casa Fornella Pizzeria](client/public/og-image.jpg)
+
+## Contents
+
+[Highlights](#highlights) · [Features](#features) · [iOS liquid glass navigation](#ios-liquid-glass-navigation) · [Tech stack](#tech-stack) · [How it fits together](#how-it-fits-together) · [Run it locally](#run-it-locally) · [Payments](#payments-razorpay) · [Security](#security) · [Tests](#tests) · [Deployment](#deployment-github-actions--aws-ec2) · [Project structure](#project-structure)
+
+## Highlights
+
+- **3D everywhere it matters:** a three.js hero, a step-by-step 3D pizza builder and a wood-fired oven animation, all running in the browser
+- **Real commerce:** accounts with email verification, server-side pricing, Razorpay payments with webhooks and refunds
+- **Live operations:** order status pushed to customers over WebSockets, a staff dashboard with inventory and low-stock email alerts
+- **iOS-native feel:** a liquid glass tab bar on iPhone and iPad that you can press and slide, like iOS
+- **Shipped properly:** every push to `main` is built, tested and deployed to AWS EC2 by GitHub Actions, with a health check and automatic rollback
 
 ## Features
 
 **Customers**
-- Animated 3D hero and a 3D pizza builder (three.js): pick a base, sauce, cheese and toppings and watch the dough, sauce and toppings go on; the finished pizza goes into a wood-fired oven when added to the bag
-- The 3D hero camera fits itself to the screen size, so the board, tomatoes and chillies are never cut off by the frame edge (edges fade softly into the page)
-- The builder remembers your pizza across refreshes and starts with an empty plate again once the pizza is in the bag
-- **iOS "liquid glass" navigation (iPhone and iPad only; other devices keep the normal navbar):**
-  - iPhone and iPad in portrait: a see-through glass tab bar at the bottom (Home, Menu, Build, Offers and a round bag button), on every customer page including the builder, where the price and Next bar floats just above it
-  - iPad in landscape: no bottom bar; the top navbar's links become the same glass tab control
-  - Press and slide along the tabs: the glass lens follows your finger, stretches with the speed of the swipe and turns into a clear magnifying drop, then settles on the tab you let go of. A plain tap works too
-  - The glass checks what is behind it and switches between dark and light text, so the labels stay readable over photos, dark sections and light pages
+- Animated 3D hero; the camera fits itself to the screen size, so the board, tomatoes and chillies are never cut off, and the edges fade softly into the page
+- 3D pizza builder: start from an empty plate, pick a base, sauce, cheese and toppings and watch each one go on. Presets and *Surprise me* jump straight to the summary, the pizza survives a page refresh, and the plate is cleared once the pizza is in the bag
+- The finished pizza goes into a wood-fired oven when it is added to the bag
 - Menu with a 3D render of every pizza, veg/non-veg marks, spice levels, offers and promo codes (e.g. `FIRST10`)
 - Sign-up with a 6-digit email code, sign-in, password reset by email, optional Google sign-in
 - Delivery to 8 Tiruchirappalli PIN codes, server-side pricing, Razorpay checkout (cards, UPI, netbanking, wallets)
@@ -32,6 +39,19 @@ A full-stack pizza ordering site for a wood-fired pizzeria in Tiruchirappalli, T
 - Orders board with status changes pushed live to customers
 - Inventory of bases, sauces, cheeses and toppings; stock is used automatically by each paid order, with manual adjustments and a movement log
 - Low-stock email alerts on a schedule (node-cron), with a per-item threshold and one alert per item until it is restocked
+
+## iOS liquid glass navigation
+
+Shown on iPhone and iPad only; Android and desktop keep the regular navbar. Built in `client/src/components/LiquidTabBar.jsx`.
+
+| Device | Navigation |
+|---|---|
+| iPhone, iPad in portrait | Glass tab bar at the bottom (Home, Menu, Build, Offers) with a round bag button, on every customer page. On the builder, the price and Next bar floats just above it |
+| iPad in landscape | No bottom bar; the top navbar's links become the same glass tab control |
+
+- **Press and slide:** the glass lens follows your finger, stretches with the speed of the swipe and turns into a clear magnifying drop, then settles on the tab you let go of. A plain tap works too.
+- **Readable on any background:** the glass looks at what is behind it (before the first paint, and again whenever the page changes) and switches between dark and light text with a short fade. Until it knows, it shows neutral glass, so there is never a white flash.
+- Respects the iPhone safe area (home indicator, notch) and adds bottom padding to pages so nothing is hidden behind the bar.
 
 ## Tech stack
 
@@ -87,6 +107,15 @@ Useful server scripts: `npm test` (API tests), `npm run make-admin` (create or r
 4. Cancelling before the kitchen starts issues a Razorpay refund.
 
 In test mode use **Netbanking → any bank → Success**, or UPI ID `success@razorpay`.
+
+## Security
+
+- Passwords hashed with bcrypt; sessions are JWTs in httpOnly, SameSite cookies with short-lived access tokens and rotating refresh tokens
+- Rate limits on sign-in, sign-up, verification and password-reset endpoints
+- Request bodies validated with zod; prices are always recalculated on the server, never taken from the browser
+- Razorpay payments confirmed by HMAC signature (checkout and webhook), and handled idempotently
+- helmet with a strict Content Security Policy (only the site itself, Google Fonts, Razorpay and Google sign-in may load code or frames)
+- The Node server listens on localhost only; nginx terminates TLS (Let's Encrypt) and is the only public entry point
 
 ## Tests
 
