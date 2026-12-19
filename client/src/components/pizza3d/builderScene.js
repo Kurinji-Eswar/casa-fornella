@@ -1,4 +1,5 @@
 import gsap from 'gsap';
+if (typeof window !== 'undefined') window.__gsap = gsap; // lets tests slow the animation down
 import { THREE, createStage, crustGeo, crustMaterial, setCrustTint, baseTop, sauceMesh, setSauceKind, SAUCE_KIND, SAUCE_COLOR, cheeseBits, makeTopping, place, COUNT, LIFT, seeded } from './kit';
 
 /**
@@ -50,20 +51,20 @@ export function createBuilderScene(host, { reduce = false } = {}) {
     crust.geometry = crustGeo(base); setCrustTint(crustMat, base);
     tl.to(layers.position, { y: baseTop(base), duration: 0.3 }, 0);
     if (first) {
-      tray.position.x = 6; tl.to(tray.position, { x: 0, duration: 0.8, ease: 'power3.out' }, 0);
-      ball.position.set(0, 3.4, 0); ball.scale.setScalar(1);
-      tl.set(ball, { visible: true }, 0.55).to(ball.position, { y: 0.75, duration: 0.5, ease: 'power2.in' }, 0.55)
-        .to(ball.scale, { x: 1.18, y: 0.78, z: 1.18, duration: 0.12 }, 1.05).to(ball.position, { y: 0.6, duration: 0.12 }, 1.05)
-        .to(ball.scale, { x: 1, y: 1, z: 1, duration: 0.2 }, 1.17).to(ball.position, { y: 0.75, duration: 0.2 }, 1.17)
-        .to(ball.scale, { x: 2.65, y: 0.1, z: 2.65, duration: 0.6, ease: 'power3.inOut' }, 1.45).to(ball.position, { y: 0.04, duration: 0.6, ease: 'power3.inOut' }, 1.45)
-        .set(crust, { visible: true }, 1.78).fromTo(crust.scale, { x: 0.9, y: 0.3, z: 0.9 }, { x: 1, y: 1, z: 1, duration: 0.55, ease: 'back.out(2.2)' }, 1.78)
-        .set(ball, { visible: false }, 2.0);
+      ball.position.set(0, 3.4, 0); ball.scale.setScalar(1); const o = -0.55;
+      tl.set(ball, { visible: true }, 0.55 + o).to(ball.position, { y: 0.75, duration: 0.5, ease: 'power2.in' }, 0.55 + o)
+        .to(ball.scale, { x: 1.18, y: 0.78, z: 1.18, duration: 0.12 }, 1.05 + o).to(ball.position, { y: 0.6, duration: 0.12 }, 1.05 + o)
+        .to(ball.scale, { x: 1, y: 1, z: 1, duration: 0.2 }, 1.17 + o).to(ball.position, { y: 0.75, duration: 0.2 }, 1.17 + o)
+        .to(ball.scale, { x: 2.65, y: 0.1, z: 2.65, duration: 0.6, ease: 'power3.inOut' }, 1.45 + o).to(ball.position, { y: 0.04, duration: 0.6, ease: 'power3.inOut' }, 1.45 + o)
+        .set(crust, { visible: true }, 1.78 + o).fromTo(crust.scale, { x: 0.9, y: 0.3, z: 0.9 }, { x: 1, y: 1, z: 1, duration: 0.55, ease: 'back.out(2.2)' }, 1.78 + o)
+        .set(ball, { visible: false }, 2.0 + o);
     } else {
       tl.fromTo(crust.scale, { x: 0.94, y: 0.35, z: 0.94 }, { x: 1, y: 1, z: 1, duration: 0.55, ease: 'back.out(2.2)' }, 0);
     }
     return tl;
   };
 
+  const YAW = -0.55, R0 = 0.22;
   const sauceTl = (kind, had) => {
     const tl = gsap.timeline({ paused: true });
     if (had) tl.to(sauce.material, { alphaTest: 0.999, duration: 0.3 });
@@ -71,7 +72,7 @@ export function createBuilderScene(host, { reduce = false } = {}) {
     const k = SAUCE_KIND[kind] || 'red';
     tl.call(() => { setSauceKind(sauce, k); sauce.material.alphaTest = 0.999; sauce.visible = true; fillMat.color.setHex(SAUCE_COLOR[k]); fill.visible = true; });
     const t = tl.duration(), y0 = sauceY();
-    ladle.position.set(3, 3.2, -1); ladle.rotation.set(0, 0, 0);
+    ladle.position.set(3, 3.2, -1); ladle.rotation.set(0, YAW, 0);
     tl.set(ladle, { visible: true }, t)
       .to(ladle.position, { x: 0.32, y: y0 + 1.45, z: 0, duration: 0.6, ease: 'power2.out' }, t)
       .to(ladle.rotation, { z: 1.0, duration: 0.4, ease: 'power2.inOut' }, t + 0.6)
@@ -80,16 +81,22 @@ export function createBuilderScene(host, { reduce = false } = {}) {
       .to(fill.scale, { x: 0.3, z: 0.3, duration: 1.0 }, t + 0.85)
       .set(stream, { visible: false }, t + 1.9).set(fill, { visible: false }, t + 1.9)
       // level the ladle and spread the sauce with the back of its bowl, in a spiral
-      .to(ladle.rotation, { z: 0.12, duration: 0.4, ease: 'power2.inOut' }, t + 1.9)
-      .to(ladle.position, { x: 0.15, y: y0 + 0.345, duration: 0.4, ease: 'power2.inOut' }, t + 1.9);
-    const sp = { p: 0 };
-    tl.to(sp, { p: 1, duration: 1.8, ease: 'power1.inOut', onUpdate: () => {
-      const a = sp.p * Math.PI * 5, r = 0.15 + 1.3 * sp.p;
-      ladle.position.x = Math.cos(a) * r; ladle.position.z = Math.sin(a) * r; ladle.rotation.y = -a;
-      sauce.material.alphaTest = 0.8 - 0.68 * sp.p;
-    } }, t + 2.3)
-      .to(ladle.position, { y: 3.4, x: 3, duration: 0.5, ease: 'power2.in' }, t + 4.1)
-      .set(ladle, { visible: false }, t + 4.6).call(() => { fill.scale.set(1, 1, 1); });
+      .to(ladle.rotation, { z: 0.1, y: YAW, duration: 0.45, ease: 'power2.inOut' }, t + 1.9)
+      .to(ladle.position, { x: R0, z: 0, y: y0 + 0.35, duration: 0.45, ease: 'power2.inOut' }, t + 1.9);
+    const sp = { p: 0 }, reveal = r => Math.min(0.8, Math.max(0.12, 1 - 0.86 * (r + 0.32) / 1.58));
+    tl.to(sp, { p: 1, duration: 2.6, ease: 'none', onUpdate: () => {
+      const p = sp.p, e = p * p * (3 - 2 * p);                   // smoothstep: eases in and out without a jerk
+      const a = e * Math.PI * 2 * 2.75, r = R0 + (1.3 - R0) * Math.min(1, e * 1.12);
+      ladle.position.x = Math.cos(a) * r; ladle.position.z = Math.sin(a) * r;
+      ladle.position.y = y0 + 0.35 + Math.sin(a * 2) * 0.008;      // light pressure as it glides
+      ladle.rotation.y = YAW + Math.sin(a) * 0.18;                 // wrist turns a little, handle stays in hand
+      ladle.rotation.x = Math.cos(a) * 0.05;
+      const want = reveal(r); if (want < sauce.material.alphaTest) sauce.material.alphaTest = want;
+    } }, t + 2.35)
+      .to(sauce.material, { alphaTest: 0.12, duration: 0.25 }, t + 4.95)
+      .to(ladle.position, { y: y0 + 1.4, duration: 0.3, ease: 'power2.out' }, t + 4.95)
+      .to(ladle.position, { y: 3.4, x: 3.2, z: -0.6, duration: 0.5, ease: 'power2.in' }, t + 5.25)
+      .set(ladle, { visible: false }, t + 5.75).call(() => { fill.scale.set(1, 1, 1); ladle.rotation.set(0, 0, 0); });
     return tl;
   };
 
@@ -166,9 +173,13 @@ export function createBuilderScene(host, { reduce = false } = {}) {
     }));
   };
 
+  tray.position.x = 6;
+  enqueue(() => gsap.timeline({ paused: true }).to(tray.position, { x: 0, duration: reduce ? 0.01 : 0.8, ease: 'power3.out' }));
+
   const cur = { base: null, sauce: null, cheese: null, veg: new Set() };
   return {
     update(cfg, L, spinning) {
+      if (!cfg.base) { S.kick(100); return; }                    // empty tray until a base is chosen
       if (cfg.base !== cur.base) { const first = !cur.base; cur.base = cfg.base; enqueue(() => doughTl(cfg.base, first)); }
       const ws = L.sauce ? cfg.sauce : null; if (ws !== cur.sauce) { const had = cur.sauce; cur.sauce = ws; enqueue(() => sauceTl(ws, had)); }
       const wc = L.cheese ? cfg.cheese : null; if (wc !== cur.cheese) { const had = cur.cheese; cur.cheese = wc; enqueue(() => cheeseTl(wc, had)); }
