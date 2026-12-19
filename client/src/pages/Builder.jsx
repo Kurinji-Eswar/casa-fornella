@@ -24,9 +24,11 @@ const PRESETS = [
   ['Loaded', { base: 'thin', sauce: 'arrabbiata', cheese: 'buffalo', veg: ['pepperoni', 'mushroom', 'olive', 'chilli', 'onion', 'tomato'] }],
 ];
 const pick = a => a[Math.floor(Math.random() * a.length)];
-const SAVE_KEY = 'cf-builder-v1';
+const SAVE_KEY = 'cf-builder-v2';
 const EMPTY = { base: null, sauce: null, cheese: null, veg: [] };
 const NEED = [['base', 'Choose a base'], ['sauce', 'Choose a sauce'], ['cheese', 'Choose a cheese']];
+// plain empty tray for when 3D is unavailable and nothing is chosen yet
+const EmptyPlate = () => <div className="absolute inset-0 grid place-items-center" aria-hidden><div className="aspect-square w-[78%] rounded-full bg-[radial-gradient(circle,#2b2624_0%,#231e1c_62%,#3a3330_70%,#1a1614_74%,transparent_75%)] opacity-90" /></div>;
 const slide = { enter: d => ({ x: d * 60, opacity: 0 }), center: { x: 0, opacity: 1 }, exit: d => ({ x: d * -60, opacity: 0 }) };
 
 function Option({ o, active, onClick, img, multi }) {
@@ -46,7 +48,8 @@ export default function Builder() {
   const saved = useMemo(() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; } }, []);
   const [step, setStep] = useState(saved.step ?? 0), [dir, setDir] = useState(1), [qty, setQty] = useState(saved.qty ?? 1);
   const [reached, setReached] = useState(saved.reached ?? 0), [no3d, setNo3d] = useState(false);
-  const [quick, setQuick] = useState(!!saved.quick);   // a preset or "Surprise me" was used: Next goes straight to the review
+  const [quick, setQuick] = useState(!!saved.quick);
+  const [stageKey, setStageKey] = useState(0);         // bumping it gives a fresh, empty tray   // a preset or "Surprise me" was used: Next goes straight to the review
   const [cfg, setCfg] = useState({ ...EMPTY, ...(saved.cfg || {}) });
   // each layer appears only once it has been chosen
   const layers = useMemo(() => ({ sauce: !!cfg.sauce, cheese: !!cfg.cheese, toppings: true }), [cfg.sauce, cfg.cheese]);
@@ -66,7 +69,7 @@ export default function Builder() {
   const name = (list, k) => list.find(x => x.id === k)?.name;
   const last = STEPS.length - 1, nextStep = quick ? last : step + 1;
   const nextLabel = missing || (quick && step < last ? 'Review & checkout' : step === 3 ? 'Review order' : 'Next');
-  const restart = () => { setCfg(EMPTY); setQuick(false); setReached(0); setDir(-1); setStep(0); setQty(1); };
+  const restart = () => { setCfg(EMPTY); setQuick(false); setReached(0); setDir(-1); setStep(0); setQty(1); setStageKey(k => k + 1); };
   const toggleVeg = id => setCfg(c => ({ ...c, veg: c.veg.includes(id) ? c.veg.filter(v => v !== id) : [...c.veg, id] }));
   const [key, title, sub, help] = STEPS[step];
   const picked = [B.bases.find(x => x.id === cfg.base), B.sauces.find(x => x.id === cfg.sauce), B.cheeses.find(x => x.id === cfg.cheese), ...cfg.veg.map(v => B.veg.find(x => x.id === v))].filter(Boolean);
@@ -74,7 +77,7 @@ export default function Builder() {
   const spice = Math.min(3, Math.max(0, ...picked.map(x => x.spice)) + (picked.filter(x => x.spice).length > 1 ? 1 : 0));
   const lines = [['Pizza base price (12 inch, 8 slices)', B.basePrice], ...[['Base', B.bases, cfg.base], ['Sauce', B.sauces, cfg.sauce], ['Cheese', B.cheeses, cfg.cheese]].map(([l, list, k]) => { const o = list.find(x => x.id === k); return o ? [`${l}: ${o.name}`, o.price] : null; }).filter(Boolean), ...cfg.veg.map(v => { const o = B.veg.find(x => x.id === v); return [`Topping: ${o.name}`, o.price]; })];
   const summary = `${name(B.bases, cfg.base)} · ${name(B.sauces, cfg.sauce)} · ${name(B.cheeses, cfg.cheese)}${cfg.veg.length ? ' · ' + cfg.veg.map(v => name(B.veg, v)).join(', ') : ''}`;
-  const addToBag = (openBag = true) => { const image = `/img/layers/base-${cfg.base}.webp`; d(add({ custom: { ...cfg }, name: 'Custom pizza', price, qty, image, summary })); d(bake({ custom: { ...cfg }, name: 'Your custom pizza', image, openBag })); d(showBag('Your custom pizza is in the bag')); };
+  const addToBag = (openBag = true) => { const image = `/img/layers/base-${cfg.base}.webp`; d(add({ custom: { ...cfg }, name: 'Custom pizza', price, qty, image, summary })); d(bake({ custom: { ...cfg }, name: 'Your custom pizza', image, openBag })); d(showBag('Your custom pizza is in the bag')); restart(); };
   const lists = { base: [B.bases, 'base'], sauce: [B.sauces, 'sauce'], cheese: [B.cheeses, 'cheese'] };
   return (
     <PageShell className="bld min-h-screen overflow-hidden bg-ink pb-16 pt-28 text-cream">
@@ -123,7 +126,7 @@ export default function Builder() {
         {/* preview */}
         <section className="bld-prev order-1 lg:sticky lg:top-28 lg:order-2 lg:self-start" aria-label="Pizza preview">
           <div className="bld-prev-inner relative mx-auto w-full lg:max-w-[640px]">
-            <div className="relative aspect-square w-full">{no3d ? <PizzaPreview cfg={{ ...cfg, base: cfg.base || 'classic' }} builder={B} spin={idle} className="w-full" /> : <Suspense fallback={<PizzaPreview cfg={{ ...cfg, base: cfg.base || 'classic' }} builder={B} spin={false} className="w-full" />}><BuilderStage cfg={cfg} layers={layers} spin={step === STEPS.length - 1} onFail={() => setNo3d(true)} /></Suspense>}</div>
+            <div className="relative aspect-square w-full">{no3d ? (cfg.base ? <PizzaPreview cfg={cfg} builder={B} spin={idle} className="w-full" /> : <EmptyPlate />) : <Suspense fallback={null}><BuilderStage key={stageKey} cfg={cfg} layers={layers} spin={step === STEPS.length - 1} onFail={() => setNo3d(true)} /></Suspense>}</div>
             <div className="absolute -left-1 top-0 hidden rounded-2xl bg-white/10 px-3 py-2 backdrop-blur-xl ring-1 ring-white/15 lg:left-0 lg:block lg:px-5 lg:py-3"><p className="text-xs text-cream/75 lg:text-xs">Total amount</p><Price value={price} className="font-display text-xl font-extrabold lg:text-3xl" /></div>
           </div>
           <div className="mx-auto mt-4 hidden max-w-[640px] flex-wrap justify-center gap-2 lg:flex" aria-label="Selected ingredients">
