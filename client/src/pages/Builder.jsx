@@ -42,30 +42,32 @@ export default function Builder() {
   const [step, setStep] = useState(0), [dir, setDir] = useState(1), [qty, setQty] = useState(1);
   const [reached, setReached] = useState(0), [no3d, setNo3d] = useState(false);
   const layers = useMemo(() => ({ sauce: reached >= 1, cheese: reached >= 2, toppings: reached >= 3 }), [reached]);
-  const [cfg, setCfg] = useState({ base: 'classic', sauce: 'marinara', cheese: 'mozzarella', veg: [] });
+  const [cfg, setCfg] = useState({ base: null, sauce: 'marinara', cheese: 'mozzarella', veg: [] });
+  const ctrl = useRef(null);
+  useEffect(() => { ctrl.current?.scrollTo?.({ top: 0, behavior: 'smooth' }); }, [step]);
   const d = useDispatch(), nav = useNavigate();
   const [idle, setIdle] = useState(true); const t = useRef();
   useEffect(() => { setIdle(false); clearTimeout(t.current); t.current = setTimeout(() => setIdle(true), 4000); return () => clearTimeout(t.current); }, [cfg, step]);
   const price = useMemo(() => { if (!B) return 0; const f = (l, k) => l.find(x => x.id === k)?.price || 0; return B.basePrice + f(B.bases, cfg.base) + f(B.sauces, cfg.sauce) + f(B.cheeses, cfg.cheese) + cfg.veg.reduce((s, v) => s + f(B.veg, v), 0); }, [B, cfg]);
   if (loading || !B) return <PageShell className="min-h-screen bg-ink pt-32"><Spinner /></PageShell>;
   const surprise = () => { setReached(r => Math.max(r, 3)); setCfg({ base: pick(B.bases).id, sauce: pick(B.sauces).id, cheese: pick(B.cheeses).id, veg: [...B.veg].sort(() => Math.random() - .5).slice(0, 3 + Math.floor(Math.random() * 4)).map(v => v.id) }); };
-  const go = n => { setDir(n > step ? 1 : -1); setStep(n); setReached(r => Math.max(r, n)); };
+  const go = n => { if (n > 0 && !cfg.base) return; setDir(n > step ? 1 : -1); setStep(n); setReached(r => Math.max(r, n)); };
   const name = (list, k) => list.find(x => x.id === k)?.name;
   const toggleVeg = id => setCfg(c => ({ ...c, veg: c.veg.includes(id) ? c.veg.filter(v => v !== id) : [...c.veg, id] }));
   const [key, title, sub, help] = STEPS[step];
   const picked = [B.bases.find(x => x.id === cfg.base), B.sauces.find(x => x.id === cfg.sauce), B.cheeses.find(x => x.id === cfg.cheese), ...cfg.veg.map(v => B.veg.find(x => x.id === v))].filter(Boolean);
   const allergens = [...new Set(picked.flatMap(x => x.allergens))].sort(); const vegetarian = !picked.some(x => x.meat), vegan = vegetarian && !picked.some(x => x.dairy);
   const spice = Math.min(3, Math.max(0, ...picked.map(x => x.spice)) + (picked.filter(x => x.spice).length > 1 ? 1 : 0));
-  const lines = [['Pizza base price (12 inch, 8 slices)', B.basePrice], ...[['Base', B.bases, cfg.base], ['Sauce', B.sauces, cfg.sauce], ['Cheese', B.cheeses, cfg.cheese]].map(([l, list, k]) => { const o = list.find(x => x.id === k); return [`${l}: ${o.name}`, o.price]; }), ...cfg.veg.map(v => { const o = B.veg.find(x => x.id === v); return [`Topping: ${o.name}`, o.price]; })];
+  const lines = [['Pizza base price (12 inch, 8 slices)', B.basePrice], ...[['Base', B.bases, cfg.base], ['Sauce', B.sauces, cfg.sauce], ['Cheese', B.cheeses, cfg.cheese]].map(([l, list, k]) => { const o = list.find(x => x.id === k); return o ? [`${l}: ${o.name}`, o.price] : null; }).filter(Boolean), ...cfg.veg.map(v => { const o = B.veg.find(x => x.id === v); return [`Topping: ${o.name}`, o.price]; })];
   const summary = `${name(B.bases, cfg.base)} · ${name(B.sauces, cfg.sauce)} · ${name(B.cheeses, cfg.cheese)}${cfg.veg.length ? ' · ' + cfg.veg.map(v => name(B.veg, v)).join(', ') : ''}`;
   const addToBag = (openBag = true) => { const image = `/img/layers/base-${cfg.base}.webp`; d(add({ custom: { ...cfg }, name: 'Custom pizza', price, qty, image, summary })); d(bake({ custom: { ...cfg }, name: 'Your custom pizza', image, openBag })); d(showBag('Your custom pizza is in the bag')); };
   const lists = { base: [B.bases, 'base'], sauce: [B.sauces, 'sauce'], cheese: [B.cheeses, 'cheese'] };
   return (
-    <PageShell className="min-h-screen overflow-hidden bg-ink pb-16 pt-28 text-cream">
+    <PageShell className="bld min-h-screen overflow-hidden bg-ink pb-16 pt-28 text-cream">
       <div className="pointer-events-none fixed -right-40 top-20 h-[700px] w-[700px] rounded-full bg-[radial-gradient(circle,rgba(255,90,31,.25),transparent_65%)]" aria-hidden />
-      <div className="container-x relative grid gap-8 lg:grid-cols-[minmax(0,460px)_1fr] lg:gap-12 xl:grid-cols-[minmax(0,500px)_1fr]">
+      <div className="bld-grid container-x relative grid gap-8 lg:grid-cols-[minmax(0,460px)_1fr] lg:gap-12 xl:grid-cols-[minmax(0,500px)_1fr]">
         {/* controls */}
-        <section className="order-2 pb-20 lg:order-1 lg:pb-0" aria-label="Pizza customiser">
+        <section ref={ctrl} className="bld-ctrl order-2 pb-20 lg:order-1 lg:pb-0" aria-label="Pizza customiser">
           <p className="eyebrow">Step {step + 1} of {STEPS.length}</p>
           <h1 className="mt-2 h2">{title}</h1><p className="mt-1 text-lg text-cream/80">{sub}</p><p className="mt-2 text-sm text-cream/70">{help}</p>
           <ol className="mt-6 flex gap-2" aria-label="Progress">{STEPS.map(([k, l], i) => <li key={k} className="flex-1"><button onClick={() => go(i)} className="group w-full text-left" aria-current={i === step}><span className="block h-1.5 overflow-hidden rounded-full bg-white/10"><motion.span className="block h-full rounded-full bg-fire" initial={false} animate={{ width: i <= step ? '100%' : '0%' }} transition={{ duration: .5, ease }} /></span><span className={`mt-1.5 block text-xs font-bold uppercase tracking-wider ${i === step ? 'text-white' : 'text-cream/65'}`}>{l}</span></button></li>)}</ol>
@@ -99,23 +101,23 @@ export default function Builder() {
           </div>
           <div className="mt-6 flex items-center justify-between">
             <button onClick={() => go(step - 1)} disabled={!step} className="btn-ghost-light disabled:invisible"><ArrowLeft size={17} />Back</button>
-            {step < STEPS.length - 1 && <button onClick={() => go(step + 1)} className="btn-fire">{step === 3 ? 'Review order' : 'Next'}<ArrowRight size={17} /></button>}
+            {step < STEPS.length - 1 && <button onClick={() => go(step + 1)} disabled={!cfg.base} className="btn-fire disabled:cursor-not-allowed disabled:opacity-50">{!cfg.base ? 'Choose a base' : step === 3 ? 'Review order' : 'Next'}<ArrowRight size={17} /></button>}
           </div>
         </section>
 
         {/* preview */}
-        <section className="sticky top-[68px] z-20 order-1 -mx-5 bg-ink/85 px-5 pb-2 backdrop-blur-md lg:static lg:top-28 lg:order-2 lg:mx-0 lg:self-start lg:bg-transparent lg:p-0 lg:backdrop-blur-none lg:sticky" aria-label="Pizza preview">
-          <div className="relative mx-auto w-full max-w-[min(640px,36vh)] lg:max-w-[640px]">
-            <div className="relative aspect-square w-full">{no3d ? <PizzaPreview cfg={cfg} builder={B} spin={idle} className="w-full" /> : <Suspense fallback={<PizzaPreview cfg={cfg} builder={B} spin={false} className="w-full" />}><BuilderStage cfg={cfg} layers={layers} spin={step === STEPS.length - 1} onFail={() => setNo3d(true)} /></Suspense>}</div>
-            <div className="absolute -left-1 top-0 rounded-2xl bg-white/10 px-3 py-2 backdrop-blur-xl ring-1 ring-white/15 lg:left-0 lg:px-5 lg:py-3"><p className="text-xs text-cream/75 lg:text-xs">Total amount</p><Price value={price} className="font-display text-xl font-extrabold lg:text-3xl" /></div>
+        <section className="bld-prev order-1 lg:sticky lg:top-28 lg:order-2 lg:self-start" aria-label="Pizza preview">
+          <div className="bld-prev-inner relative mx-auto w-full lg:max-w-[640px]">
+            <div className="relative aspect-square w-full">{no3d ? <PizzaPreview cfg={{ ...cfg, base: cfg.base || 'classic' }} builder={B} spin={idle} className="w-full" /> : <Suspense fallback={<PizzaPreview cfg={{ ...cfg, base: cfg.base || 'classic' }} builder={B} spin={false} className="w-full" />}><BuilderStage cfg={cfg} layers={layers} spin={step === STEPS.length - 1} onFail={() => setNo3d(true)} /></Suspense>}</div>
+            <div className="absolute -left-1 top-0 hidden rounded-2xl bg-white/10 px-3 py-2 backdrop-blur-xl ring-1 ring-white/15 lg:left-0 lg:block lg:px-5 lg:py-3"><p className="text-xs text-cream/75 lg:text-xs">Total amount</p><Price value={price} className="font-display text-xl font-extrabold lg:text-3xl" /></div>
           </div>
           <div className="mx-auto mt-4 hidden max-w-[640px] flex-wrap justify-center gap-2 lg:flex" aria-label="Selected ingredients">
-            {[name(B.bases, cfg.base), name(B.sauces, cfg.sauce), name(B.cheeses, cfg.cheese)].map(t => <span key={t} className="chip bg-white/10 text-cream">{t}</span>)}
+            {[name(B.bases, cfg.base), name(B.sauces, cfg.sauce), name(B.cheeses, cfg.cheese)].filter(Boolean).map(t => <span key={t} className="chip bg-white/10 text-cream">{t}</span>)}
             <AnimatePresence>{cfg.veg.map(v => <motion.button key={v} initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} onClick={() => toggleVeg(v)} aria-label={`Remove ${name(B.veg, v)}`} className="chip gap-1 bg-fire/90 text-white">{name(B.veg, v)}<X size={12} /></motion.button>)}</AnimatePresence>
           </div>
         </section>
       </div>
-      {step < STEPS.length - 1 && <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-ink/90 px-5 py-3 backdrop-blur-xl lg:hidden"><div className="flex items-center justify-between gap-4"><div><p className="text-xs text-cream/75">Total</p><Price value={price} className="font-display text-2xl font-extrabold" /></div><button onClick={() => go(step + 1)} className="btn-fire !px-7">{step === 3 ? 'Review' : 'Next'}<ArrowRight size={16} /></button></div></div>}
+      {step < STEPS.length - 1 && <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-ink/90 px-5 py-3 backdrop-blur-xl lg:hidden"><div className="flex items-center justify-between gap-4"><div><p className="text-xs text-cream/75">Total</p><Price value={price} className="font-display text-2xl font-extrabold" /></div><button onClick={() => go(step + 1)} disabled={!cfg.base} className="btn-fire !px-7 disabled:cursor-not-allowed disabled:opacity-50">{!cfg.base ? 'Choose a base' : step === 3 ? 'Review' : 'Next'}<ArrowRight size={16} /></button></div></div>}
     </PageShell>
   );
 }
