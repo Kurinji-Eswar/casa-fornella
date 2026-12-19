@@ -10,7 +10,7 @@ A full-stack pizza ordering site for a wood-fired pizzeria in Tiruchirappalli, T
 
 **Live site:** https://casa-fornella-pizzeria.duckdns.org
 
-![Casa Fornella Pizzeria](client/public/og-image.jpg)
+![Casa Fornella Pizzeria home page](docs/hero.jpg)
 
 ## Contents
 
