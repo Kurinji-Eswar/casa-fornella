@@ -4,7 +4,4 @@ node_modules/
 !.env.example
 dist/
 *.log
-# third-party reference screenshots used only to cut early assets
-reference/
-scripts/_sheet*.png
 Claude outputs/
