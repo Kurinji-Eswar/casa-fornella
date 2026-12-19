@@ -36,18 +36,19 @@ Without Razorpay keys and with `DEMO_MODE=true`, a simulated payment window is u
 ## Production
 `NODE_ENV=production` refuses weak secrets and disables demo mode. Build the client (`cd client && npm run build`); the server then serves `client/dist` itself so the site and API share one domain (first-party cookies). Set `CLIENT_ORIGIN` to that domain and `TRUST_PROXY=true` behind a proxy.
 
-## Deploy to Render (one service, free tier)
+## Deploy: GitHub Actions → AWS EC2
 
-The server runs the API and serves the built site from the same address, so sign-in cookies work without cross-site setup. `render.yaml` describes the service.
+Live at https://casa-fornella-pizzeria.duckdns.org (Amazon Linux 2023, nginx with HTTPS → the Node app run by the systemd unit `casa-fornella.service`).
+`.github/workflows/ci-cd.yml` runs on every push and pull request:
 
-1. **GitHub:** push this folder to a **private** repo. `.env` is ignored and must never be committed.
-2. **Atlas:** Network Access → Add IP Address → **Allow access from anywhere** (`0.0.0.0/0`). Render has no fixed IP.
-3. **Render:** New → **Blueprint** → pick the repo. Fill the blank values from your `server/.env`. Leave `CLIENT_ORIGIN` for step 4.
-4. After the first deploy, copy the address (e.g. `https://casa-fornella.onrender.com`), set it as `CLIENT_ORIGIN` in Render → Environment, and save (it redeploys).
-5. **Razorpay webhook:** Account & Settings → Webhooks → Add: URL `https://<your-app>.onrender.com/api/payments/webhook`, events `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`, and a secret. Put the same secret in Render as `RAZORPAY_WEBHOOK_SECRET`.
-6. Check `https://<your-app>.onrender.com/api/health` returns `{"ok":true}`.
+1. **Build and test**: installs the locked packages, builds the site and runs the server tests against an in-memory MongoDB.
+2. **Deploy** (pushes to `main` only, after the tests pass): GitHub builds the release and copies it to EC2. `deploy/deploy.sh` unpacks it to `~/casa-fornella/releases/<commit>`, links `shared/.env`, installs server packages, points `current` at it, restarts the service and checks `/api/health`. If the new release is unhealthy it rolls back to the previous one. The last step checks the public URL serves the new commit (`/api/health` returns `rev`).
 
-Free-tier notes: the service sleeps after ~15 minutes idle (the first visit then takes ~30–60 s, and the low-stock check doesn't run while asleep). Resend's test sender only delivers to your own Resend email until you verify a domain.
+**One-time server setup** (already done on the current server): `bash deploy/bootstrap-ec2.sh`. It copies the server `.env` to `~/casa-fornella/shared/.env`, moves the running app into `releases/initial` and points `casa-fornella.service` at `~/casa-fornella/current` (servers without that unit get pm2 instead), and creates a deploy-only SSH key.
+
+**Repository secrets** (Settings → Secrets and variables → Actions): `EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY`, and optionally `EC2_KNOWN_HOSTS`. Secrets in `.env` never leave the server.
+
+On the server: `journalctl -u casa-fornella -f` for logs, `ls ~/casa-fornella/releases` for releases. Manual rollback: `ln -sfn ~/casa-fornella/releases/<sha> ~/casa-fornella/current && sudo systemctl restart casa-fornella`.
 
 ## Tests
 `cd server && npm test` — end-to-end API tests on an in-memory MongoDB (sign-up, verification, sessions, pricing, Razorpay signature, webhook, refunds, access control, password reset, sockets).
