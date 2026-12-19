@@ -135,7 +135,7 @@ export default function Builder() {
           </div>
         </section>
       </div>
-      {step < STEPS.length - 1 && <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-ink/90 px-5 py-3 backdrop-blur-xl lg:hidden"><div className="flex items-center justify-between gap-4"><div><p className="text-xs text-cream/75">Total</p><Price value={price} className="font-display text-2xl font-extrabold" /></div><button onClick={() => go(nextStep)} disabled={!!missing} className="btn-fire !px-7 disabled:cursor-not-allowed disabled:opacity-50">{missing || (quick ? 'Review' : step === 3 ? 'Review' : 'Next')}<ArrowRight size={16} /></button></div></div>}
+      {step < STEPS.length - 1 && <div className="bld-actions fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-ink/90 px-5 py-3 backdrop-blur-xl lg:hidden"><div className="flex items-center justify-between gap-4"><div><p className="text-xs text-cream/75">Total</p><Price value={price} className="font-display text-2xl font-extrabold" /></div><button onClick={() => go(nextStep)} disabled={!!missing} className="btn-fire !px-7 disabled:cursor-not-allowed disabled:opacity-50">{missing || (quick ? 'Review' : step === 3 ? 'Review' : 'Next')}<ArrowRight size={16} /></button></div></div>}
     </PageShell>
   );
 }

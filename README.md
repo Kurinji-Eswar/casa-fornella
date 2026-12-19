@@ -18,7 +18,11 @@ A full-stack pizza ordering site for a wood-fired pizzeria in Tiruchirappalli, T
 - Animated 3D hero and a 3D pizza builder (three.js): pick a base, sauce, cheese and toppings and watch the dough, sauce and toppings go on; the finished pizza goes into a wood-fired oven when added to the bag
 - The 3D hero camera fits itself to the screen size, so the board, tomatoes and chillies are never cut off by the frame edge (edges fade softly into the page)
 - The builder remembers your pizza across refreshes and starts with an empty plate again once the pizza is in the bag
-- **On iPhone and iPad only:** an iOS-style "liquid glass" tab bar (Home, Menu, Build, Offers plus a round bag button). Press and slide along it and the glass lens follows your finger, stretching with the speed of the swipe, then settles on the tab you let go of. It is hidden on the builder and checkout, which have their own bottom actions, and other devices keep the normal navbar
+- **iOS "liquid glass" navigation (iPhone and iPad only; other devices keep the normal navbar):**
+  - iPhone and iPad in portrait: a see-through glass tab bar at the bottom (Home, Menu, Build, Offers and a round bag button), on every customer page including the builder, where the price and Next bar floats just above it
+  - iPad in landscape: no bottom bar; the top navbar's links become the same glass tab control
+  - Press and slide along the tabs: the glass lens follows your finger, stretches with the speed of the swipe and turns into a clear magnifying drop, then settles on the tab you let go of. A plain tap works too
+  - The glass checks what is behind it and switches between dark and light text, so the labels stay readable over photos, dark sections and light pages
 - Menu with a 3D render of every pizza, veg/non-veg marks, spice levels, offers and promo codes (e.g. `FIRST10`)
 - Sign-up with a 6-digit email code, sign-in, password reset by email, optional Google sign-in
 - Delivery to 8 Tiruchirappalli PIN codes, server-side pricing, Razorpay checkout (cards, UPI, netbanking, wallets)
@@ -113,7 +117,7 @@ Server layout:
 ```
 client/            React app (Vite)
   src/pages/       Landing, Menu, Builder, Shop (bag/checkout), Account (orders, tracking), Auth, Info, admin/
-  src/components/  UI, navbar, cart, LiquidTabBar (iOS-only tab bar), hero3d/ (hero scene), pizza3d/ (builder, oven, pizza kit)
+  src/components/  UI, navbar, cart, LiquidTabBar (iOS-only glass tab bar and top tabs), hero3d/ (hero scene), pizza3d/ (builder, oven, pizza kit)
   src/content.js   store details, delivery areas, offers
 server/            Express API
   src/             app, auth, shop (orders, payments, admin), stock (low-stock job), mail, pricing, models, seed

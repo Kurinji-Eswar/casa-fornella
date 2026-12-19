@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useDispatch } from 'react-redux';
 import { api } from './api';
 import { setUser, logout } from './store';
@@ -7,7 +7,7 @@ import { AnimatePresence } from 'framer-motion';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import CartDrawer from './components/CartDrawer';
-import LiquidTabBar, { isIOS } from './components/LiquidTabBar';
+import LiquidTabBar, { useIOSLayout } from './components/LiquidTabBar';
 import { Toast } from './components/ui';
 import OvenOverlay from './components/OvenOverlay';
 import Landing from './pages/Landing';
@@ -29,7 +29,7 @@ function useSession() {
 
 export default function App() {
   useSession();
-  const [ios] = useState(isIOS);
+  const { ios, wide } = useIOSLayout();
   const loc = useLocation(); const admin = loc.pathname.startsWith('/admin'); const bare = ['/login', '/register', '/verify', '/forgot', '/reset', '/admin/login'].includes(loc.pathname);
   useEffect(() => { if (loc.hash) setTimeout(() => document.querySelector(loc.hash)?.scrollIntoView({ behavior: 'smooth' }), 120); else window.scrollTo(0, 0); }, [loc.pathname, loc.hash]);
   return (
@@ -52,7 +52,7 @@ export default function App() {
       </AnimatePresence>
       {!admin && !bare && loc.pathname !== '/builder' && <Footer />}
       {!admin && <CartDrawer />}
-      {!admin && !bare && ios && <LiquidTabBar />}
+      {!admin && !bare && ios && !wide && <LiquidTabBar />}
       <OvenOverlay />
       <Toast />
     </>
