@@ -24,6 +24,9 @@ const PRESETS = [
   ['Loaded', { base: 'thin', sauce: 'arrabbiata', cheese: 'buffalo', veg: ['pepperoni', 'mushroom', 'olive', 'chilli', 'onion', 'tomato'] }],
 ];
 const pick = a => a[Math.floor(Math.random() * a.length)];
+const SAVE_KEY = 'cf-builder-v1';
+const EMPTY = { base: null, sauce: null, cheese: null, veg: [] };
+const NEED = [['base', 'Choose a base'], ['sauce', 'Choose a sauce'], ['cheese', 'Choose a cheese']];
 const slide = { enter: d => ({ x: d * 60, opacity: 0 }), center: { x: 0, opacity: 1 }, exit: d => ({ x: d * -60, opacity: 0 }) };
 
 function Option({ o, active, onClick, img, multi }) {
@@ -39,10 +42,15 @@ function Option({ o, active, onClick, img, multi }) {
 
 export default function Builder() {
   const { data: B, loading } = useFetch(() => api('/builder'));
-  const [step, setStep] = useState(0), [dir, setDir] = useState(1), [qty, setQty] = useState(1);
-  const [reached, setReached] = useState(0), [no3d, setNo3d] = useState(false);
-  const layers = useMemo(() => ({ sauce: reached >= 1, cheese: reached >= 2, toppings: reached >= 3 }), [reached]);
-  const [cfg, setCfg] = useState({ base: null, sauce: 'marinara', cheese: 'mozzarella', veg: [] });
+  // the build in progress survives a page refresh (kept in this browser only)
+  const saved = useMemo(() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; } }, []);
+  const [step, setStep] = useState(saved.step ?? 0), [dir, setDir] = useState(1), [qty, setQty] = useState(saved.qty ?? 1);
+  const [reached, setReached] = useState(saved.reached ?? 0), [no3d, setNo3d] = useState(false);
+  const [quick, setQuick] = useState(!!saved.quick);   // a preset or "Surprise me" was used: Next goes straight to the review
+  const [cfg, setCfg] = useState({ ...EMPTY, ...(saved.cfg || {}) });
+  // each layer appears only once it has been chosen
+  const layers = useMemo(() => ({ sauce: !!cfg.sauce, cheese: !!cfg.cheese, toppings: true }), [cfg.sauce, cfg.cheese]);
+  useEffect(() => { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ cfg, step, reached, quick, qty })); } catch {} }, [cfg, step, reached, quick, qty]);
   const ctrl = useRef(null);
   useEffect(() => { ctrl.current?.scrollTo?.({ top: 0, behavior: 'smooth' }); }, [step]);
   const d = useDispatch(), nav = useNavigate();
@@ -50,9 +58,15 @@ export default function Builder() {
   useEffect(() => { setIdle(false); clearTimeout(t.current); t.current = setTimeout(() => setIdle(true), 4000); return () => clearTimeout(t.current); }, [cfg, step]);
   const price = useMemo(() => { if (!B) return 0; const f = (l, k) => l.find(x => x.id === k)?.price || 0; return B.basePrice + f(B.bases, cfg.base) + f(B.sauces, cfg.sauce) + f(B.cheeses, cfg.cheese) + cfg.veg.reduce((s, v) => s + f(B.veg, v), 0); }, [B, cfg]);
   if (loading || !B) return <PageShell className="min-h-screen bg-ink pt-32"><Spinner /></PageShell>;
-  const surprise = () => { setReached(r => Math.max(r, 3)); setCfg({ base: pick(B.bases).id, sauce: pick(B.sauces).id, cheese: pick(B.cheeses).id, veg: [...B.veg].sort(() => Math.random() - .5).slice(0, 3 + Math.floor(Math.random() * 4)).map(v => v.id) }); };
-  const go = n => { if (n > 0 && !cfg.base) return; setDir(n > step ? 1 : -1); setStep(n); setReached(r => Math.max(r, n)); };
+  const usePreset = c => { setCfg(c); setReached(STEPS.length - 1); setQuick(true); };
+  const surprise = () => usePreset({ base: pick(B.bases).id, sauce: pick(B.sauces).id, cheese: pick(B.cheeses).id, veg: [...B.veg].sort(() => Math.random() - .5).slice(0, 3 + Math.floor(Math.random() * 4)).map(v => v.id) });
+  const missing = step < NEED.length && !cfg[NEED[step][0]] ? NEED[step][1] : null;
+  const canReach = n => NEED.slice(0, Math.min(n, NEED.length)).every(([k]) => cfg[k]);
+  const go = n => { if (n < 0 || !canReach(n)) return; setDir(n > step ? 1 : -1); setStep(n); setReached(r => Math.max(r, n)); };
   const name = (list, k) => list.find(x => x.id === k)?.name;
+  const last = STEPS.length - 1, nextStep = quick ? last : step + 1;
+  const nextLabel = missing || (quick && step < last ? 'Review & checkout' : step === 3 ? 'Review order' : 'Next');
+  const restart = () => { setCfg(EMPTY); setQuick(false); setReached(0); setDir(-1); setStep(0); setQty(1); };
   const toggleVeg = id => setCfg(c => ({ ...c, veg: c.veg.includes(id) ? c.veg.filter(v => v !== id) : [...c.veg, id] }));
   const [key, title, sub, help] = STEPS[step];
   const picked = [B.bases.find(x => x.id === cfg.base), B.sauces.find(x => x.id === cfg.sauce), B.cheeses.find(x => x.id === cfg.cheese), ...cfg.veg.map(v => B.veg.find(x => x.id === v))].filter(Boolean);
@@ -73,7 +87,7 @@ export default function Builder() {
           <ol className="mt-6 flex gap-2" aria-label="Progress">{STEPS.map(([k, l], i) => <li key={k} className="flex-1"><button onClick={() => go(i)} className="group w-full text-left" aria-current={i === step}><span className="block h-1.5 overflow-hidden rounded-full bg-white/10"><motion.span className="block h-full rounded-full bg-fire" initial={false} animate={{ width: i <= step ? '100%' : '0%' }} transition={{ duration: .5, ease }} /></span><span className={`mt-1.5 block text-xs font-bold uppercase tracking-wider ${i === step ? 'text-white' : 'text-cream/65'}`}>{l}</span></button></li>)}</ol>
           <div className="mt-5 flex flex-wrap items-center gap-2" aria-label="Start from a preset">
             <span className="text-xs font-bold uppercase tracking-wider text-cream/65">Start from</span>
-            {PRESETS.map(([l, c]) => <button key={l} onClick={() => { setReached(r => Math.max(r, 3)); setCfg(c); }} className="chip bg-white/10 !px-4 !py-2 text-cream transition hover:bg-white/20">{l}</button>)}
+            {PRESETS.map(([l, c]) => <button key={l} onClick={() => usePreset(c)} className="chip bg-white/10 !px-4 !py-2 text-cream transition hover:bg-white/20">{l}</button>)}
             <button onClick={surprise} className="chip gap-1.5 bg-fire/90 !px-4 !py-2 text-white transition hover:bg-fire"><Shuffle size={13} />Surprise me</button>
           </div>
           <div className="relative mt-6 min-h-[420px]">
@@ -95,13 +109,14 @@ export default function Builder() {
                   <p className="mt-2 text-xs text-cream/65">Made in a kitchen that also handles gluten, dairy, nuts and shellfish. Prices include GST.</p>
                   <div className="mt-4 flex items-center justify-between"><div className="flex items-center gap-1 rounded-full bg-white/10 p-1" role="group" aria-label="Quantity"><button aria-label="Decrease quantity" className="h-9 w-9 rounded-full hover:bg-white/10" onClick={() => setQty(q => Math.max(1, q - 1))}>−</button><span className="w-8 text-center font-bold" aria-live="polite">{qty}</span><button aria-label="Increase quantity" className="h-9 w-9 rounded-full hover:bg-white/10" onClick={() => setQty(q => q + 1)}>+</button></div><div className="text-right"><p className="text-xs text-cream/65">{qty > 1 ? `${qty} × ${inr(price)}` : 'Total'}</p><Price value={price * qty} className="font-display text-3xl font-extrabold" /></div></div>
                   <button onClick={() => addToBag()} className="btn-fire mt-5 w-full !py-4"><ShoppingBag size={18} />Add to bag</button>
-                  <button onClick={() => { addToBag(false); nav('/checkout'); }} className="btn-ghost-light mt-3 w-full">Add and go to checkout</button></div>}
+                  <button onClick={() => { addToBag(false); nav('/checkout'); }} className="btn-ghost-light mt-3 w-full">Add and go to checkout</button>
+                  <button onClick={restart} className="mt-3 w-full text-center text-sm font-semibold text-cream/70 underline-offset-4 hover:text-cream hover:underline">Start a new pizza</button></div>}
               </motion.div>
             </AnimatePresence>
           </div>
           <div className="mt-6 flex items-center justify-between">
             <button onClick={() => go(step - 1)} disabled={!step} className="btn-ghost-light disabled:invisible"><ArrowLeft size={17} />Back</button>
-            {step < STEPS.length - 1 && <button onClick={() => go(step + 1)} disabled={!cfg.base} className="btn-fire disabled:cursor-not-allowed disabled:opacity-50">{!cfg.base ? 'Choose a base' : step === 3 ? 'Review order' : 'Next'}<ArrowRight size={17} /></button>}
+            {step < STEPS.length - 1 && <button onClick={() => go(nextStep)} disabled={!!missing} className="btn-fire disabled:cursor-not-allowed disabled:opacity-50">{nextLabel}<ArrowRight size={17} /></button>}
           </div>
         </section>
 
@@ -117,7 +132,7 @@ export default function Builder() {
           </div>
         </section>
       </div>
-      {step < STEPS.length - 1 && <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-ink/90 px-5 py-3 backdrop-blur-xl lg:hidden"><div className="flex items-center justify-between gap-4"><div><p className="text-xs text-cream/75">Total</p><Price value={price} className="font-display text-2xl font-extrabold" /></div><button onClick={() => go(step + 1)} disabled={!cfg.base} className="btn-fire !px-7 disabled:cursor-not-allowed disabled:opacity-50">{!cfg.base ? 'Choose a base' : step === 3 ? 'Review' : 'Next'}<ArrowRight size={16} /></button></div></div>}
+      {step < STEPS.length - 1 && <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-ink/90 px-5 py-3 backdrop-blur-xl lg:hidden"><div className="flex items-center justify-between gap-4"><div><p className="text-xs text-cream/75">Total</p><Price value={price} className="font-display text-2xl font-extrabold" /></div><button onClick={() => go(nextStep)} disabled={!!missing} className="btn-fire !px-7 disabled:cursor-not-allowed disabled:opacity-50">{missing || (quick ? 'Review' : step === 3 ? 'Review' : 'Next')}<ArrowRight size={16} /></button></div></div>}
     </PageShell>
   );
 }

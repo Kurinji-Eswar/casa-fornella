@@ -33,8 +33,18 @@ export function createBuilderScene(host, { reduce = false } = {}) {
   const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.34, 32, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), metal); bowl.castShadow = true;
   const fillMat = new THREE.MeshPhysicalMaterial({ color: SAUCE_COLOR.red, roughness: 0.3, clearcoat: 0.6 });
   const fill = new THREE.Mesh(new THREE.CircleGeometry(0.3, 32).rotateX(-Math.PI / 2), fillMat); fill.position.y = -0.05;
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 1.9, 12), metal); handle.rotation.z = -1.05; handle.position.set(0.85, 0.48, 0); handle.castShadow = true;
-  ladle.add(bowl, fill, handle);
+  // rolled rim, then a handle that leaves the rim, rises through a curved neck and runs out to a grip
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.338, 0.013, 10, 48).rotateX(Math.PI / 2), metal);
+  const handlePath = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.325, -0.035, 0), new THREE.Vector3(0.352, 0.06, 0), new THREE.Vector3(0.39, 0.2, 0),
+    new THREE.Vector3(0.47, 0.34, 0), new THREE.Vector3(0.62, 0.45, 0), new THREE.Vector3(1.05, 0.68, 0), new THREE.Vector3(1.58, 0.96, 0),
+  ], false, 'catmullrom', 0.35);
+  const handle = new THREE.Mesh(new THREE.TubeGeometry(handlePath, 64, 0.026, 12, false), metal); handle.castShadow = true;
+  const joint = new THREE.Mesh(new THREE.SphereGeometry(0.034, 16, 12), metal); joint.position.set(0.326, -0.03, 0);
+  const grip = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.32, 6, 14), new THREE.MeshStandardMaterial({ color: 0x2a211c, roughness: 0.55 }));
+  const gEnd = handlePath.getPoint(1), gDir = handlePath.getTangent(1);
+  grip.position.copy(gEnd).addScaledVector(gDir, -0.14); grip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), gDir); grip.castShadow = true;
+  ladle.add(bowl, rim, fill, handle, joint, grip);
   const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.055, 1, 14).translate(0, -0.5, 0), fillMat); stream.visible = false; world.add(stream);
   const lip = new THREE.Vector3();
   const sauceY = () => pizza.position.y + layers.position.y + sauce.position.y;
