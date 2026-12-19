@@ -25,3 +25,21 @@ h1,h2,h3,.font-display{font-family:'Bricolage Grotesque',system-ui,sans-serif;le
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
 @keyframes forno-spin{to{transform:rotate(360deg)}}
+
+/* Builder: on phones and tablets the pizza stays put and only the options scroll beneath it. */
+@media (max-width: 1023.98px) {
+  .bld { height: 100dvh; min-height: 0; padding-top: 84px; padding-bottom: 0; }
+  .bld-grid { display: flex; flex-direction: column; height: 100%; gap: 0; }
+  .bld-prev { flex: 0 0 auto; height: min(38dvh, 92vw); padding: 2px 0 10px; }
+  .bld-prev-inner { height: 100%; width: auto; max-width: 100%; aspect-ratio: 1 / 1; }
+  .bld-ctrl { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    padding: 18px 2px 110px; margin: 0 -2px; border-top: 1px solid rgb(255 255 255 / .08); }
+}
+@media (min-width: 640px) and (max-width: 1023.98px) { .bld-prev { height: min(42dvh, 70vw); } }
+/* phones held sideways: pizza on the left, options on the right */
+@media (max-width: 1023.98px) and (orientation: landscape) and (max-height: 560px) {
+  .bld { padding-top: 72px; }
+  .bld-grid { flex-direction: row; gap: 20px; }
+  .bld-prev { height: calc(100dvh - 72px - 76px); width: auto; padding: 0; align-self: flex-start; }
+  .bld-ctrl { border-top: 0; padding-top: 4px; padding-bottom: 96px; }
+}
