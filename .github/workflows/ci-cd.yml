@@ -1,0 +1,121 @@
+name: CI/CD
+
+# Every push and pull request: install, build the site, run the server tests.
+# Pushes to main (and manual runs): ship the tested build to EC2, switch over, health-check, roll back on failure.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: '22'
+  SITE_URL: https://casa-fornella-pizzeria.duckdns.org
+
+jobs:
+  test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
+
+      - name: Install client
+        run: npm ci --prefix client --include=dev --no-audit --no-fund
+
+      - name: Build client
+        run: npm run build --prefix client
+
+      - name: Install server
+        run: npm ci --prefix server --no-audit --no-fund
+
+      - name: Server tests (in-memory MongoDB, no real services)
+        run: npm test --prefix server
+
+      - name: Package release
+        if: github.event_name != 'pull_request'
+        run: |
+          mkdir -p release/client
+          cp -r client/dist release/client/dist
+          rsync -a --exclude node_modules --exclude test --exclude '.env*' server/ release/server/
+          cp -r deploy release/deploy
+          echo "${GITHUB_SHA}" > release/REVISION
+          tar -czf release.tgz -C release .
+          ls -lh release.tgz
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: release
+          path: release.tgz
+          retention-days: 7
+
+  deploy:
+    name: Deploy to EC2
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ env.SITE_URL }}
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+
+      - name: Set up SSH
+        env:
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          test -n "$EC2_SSH_KEY" -a -n "$EC2_HOST" || { echo "::error::Add the EC2_HOST and EC2_SSH_KEY repository secrets"; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          if [ -n "$EC2_KNOWN_HOSTS" ]; then printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts; else ssh-keyscan -T 15 -H "$EC2_HOST" > ~/.ssh/known_hosts; fi
+          cat > ~/.ssh/config <<CFG
+          Host ec2
+            HostName $EC2_HOST
+            User ${{ secrets.EC2_USER || 'ubuntu' }}
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            ServerAliveInterval 20
+            ConnectTimeout 20
+          CFG
+
+      - name: Upload release
+        run: scp -q release.tgz "ec2:/tmp/casa-fornella-${GITHUB_SHA}.tgz"
+
+      - name: Install and switch
+        run: |
+          tar -xzf release.tgz ./deploy/deploy.sh
+          ssh ec2 "APP_DIR='${{ vars.APP_DIR }}' bash -s -- '${GITHUB_SHA}' '/tmp/casa-fornella-${GITHUB_SHA}.tgz'" < deploy/deploy.sh
+
+      - name: Check the public site
+        run: |
+          for i in $(seq 1 12); do
+            body=$(curl -fsS --max-time 10 "$SITE_URL/api/health" || true)
+            echo "$body"
+            case "$body" in *"\"rev\":\"${GITHUB_SHA}\""*) echo "Live: ${GITHUB_SHA}"; exit 0;; esac
+            sleep 5
+          done
+          echo "::error::$SITE_URL is not serving ${GITHUB_SHA}"; exit 1
