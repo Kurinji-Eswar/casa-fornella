@@ -54,7 +54,7 @@ The API serves the website from the same domain, so the sign-in cookies are firs
 
 ## Run it locally
 
-Requires Node.js 20+.
+Requires Node.js 22+.
 
 **Quick start, no accounts needed** (in-memory database, simulated payments, emails printed in the terminal):
 

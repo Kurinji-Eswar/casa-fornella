@@ -27,7 +27,28 @@ export function createApp({ rzp } = {}) {
   const razor = rzp ?? (paymentsLive() ? new Razorpay({ key_id: config.rzp.keyId, key_secret: config.rzp.keySecret }) : null);
 
   app.disable('x-powered-by');
-  app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false })); // CSP is set for the SPA below
+  // Content-Security-Policy: only this site, Google Fonts, Razorpay Checkout and Google sign-in may load code or frames.
+  app.use(helmet({
+    crossOriginEmbedderPolicy: false,
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", 'https://checkout.razorpay.com', 'https://*.razorpay.com', 'https://accounts.google.com/gsi/client'],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://accounts.google.com/gsi/style'],
+        fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+        connectSrc: ["'self'", 'https://*.razorpay.com', 'https://accounts.google.com/gsi/'],
+        frameSrc: ['https://*.razorpay.com', 'https://accounts.google.com/gsi/'],
+        workerSrc: ["'self'", 'blob:'],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'", 'https://*.razorpay.com'],
+        frameAncestors: ["'self'"],
+        upgradeInsecureRequests: [],
+      },
+    },
+  }));
   app.use(cors({ origin: config.clientOrigin, credentials: true }));
   app.use(cookieParser());
   const shop = shopRouter({ io, rzp: razor });
@@ -45,7 +66,8 @@ export function createApp({ rzp } = {}) {
   const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
   if (config.prod && fs.existsSync(dist)) {
     app.use(express.static(dist, { index: false, maxAge: '1y', setHeaders: (res, f) => { if (f.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache'); } }));
-    app.get('*', (_q, res) => res.sendFile(path.join(dist, 'index.html')));
+    // a missing file (anything with an extension) is a real 404; every other path is a page of the app
+    app.get('*', (q, res) => /\.[a-z0-9]{2,5}$/i.test(q.path) ? res.status(404).type('text').send('Not found') : res.sendFile(path.join(dist, 'index.html')));
   }
 
   app.use((e, _q, res, _n) => {

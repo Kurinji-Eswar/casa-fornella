@@ -15,6 +15,8 @@ function secret(name) {
 export const config = {
   prod,
   port: Number(env.PORT) || 5000,
+  // Production listens on localhost only (nginx is the way in); set HOST=0.0.0.0 to listen on every interface.
+  host: env.HOST || (prod ? '127.0.0.1' : undefined),
   mongoUri: env.MONGO_URI,
   clientOrigin: (env.CLIENT_ORIGIN || 'http://localhost:5173').replace(/\/$/, ''),
   accessSecret: secret('JWT_SECRET'),

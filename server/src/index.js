@@ -8,7 +8,7 @@ if (!config.mongoUri) { console.error('MONGO_URI is not set. Copy server/.env.ex
 await mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 10000 });
 await bootstrap();
 const { server } = createApp();
-server.listen(config.port, () => {
+server.listen(config.port, config.host, () => {
   console.log(`Casa Fornella API on :${config.port} · payments: ${paymentsLive() ? 'Razorpay' : config.demo ? 'test mode (simulated)' : 'OFF'} · Google sign-in: ${config.googleClientId ? 'on' : 'off'} · email: ${mailProvider}`);
 });
 const shutdown = async () => { server.close(); await mongoose.disconnect(); process.exit(0); };

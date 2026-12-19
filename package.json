@@ -2,7 +2,7 @@
   "name": "casa-fornella-pizzeria",
   "private": true,
   "description": "Casa Fornella Pizzeria: React + Express + MongoDB + Razorpay pizza ordering site, deployed to AWS EC2",
-  "engines": { "node": ">=20" },
+  "engines": { "node": ">=22" },
   "scripts": {
     "build": "npm --prefix client ci --include=dev && npm --prefix client run build && npm --prefix server install --omit=dev --no-audit --no-fund",
     "start": "npm --prefix server start",
