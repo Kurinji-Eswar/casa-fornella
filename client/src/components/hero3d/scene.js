@@ -233,10 +233,23 @@ export function createHeroScene(host, { onCue = () => {}, instant = false, reduc
 
   // ---------- render loop, sizing, parallax ----------
   const dirv = new THREE.Vector3(0.04, 0.9, 0.86).normalize();
+  // everything that ends up in the shot (board, tomatoes, chillies), so the camera can keep all of it inside the frame
+  const fitPts = [];
+  { const add = (x, y, z) => fitPts.push(new THREE.Vector3(x, y, z));
+    TOMS.forEach(t => [-0.5, 0.5].forEach(dx => [-0.5, 0.5].forEach(dz => add(t.end.x + dx, 0.75, t.end.z + dz))));
+    CHIL.forEach(c => [-0.8, 0.8].forEach(dx => [-0.5, 0.5].forEach(dz => add(c.x + dx, 0.4, c.z + dz))));
+    bGeo.computeBoundingBox(); const bb = bGeo.boundingBox, rot = new THREE.Matrix4().makeRotationY(-1.0);
+    [bb.min.x, bb.max.x].forEach(bx => [bb.min.z, bb.max.z].forEach(bz => fitPts.push(new THREE.Vector3(bx, 0.4, bz).applyMatrix4(rot)))); }
+  const fitV = new THREE.Vector3();
   const resize = () => {
     const w = host.clientWidth || 1, h = host.clientHeight || 1; renderer.setSize(w, h, false); camera.aspect = w / h;
     const k = (camera.aspect < 1 ? Math.min(1.55, 1 / camera.aspect) : 1) * (w < 600 ? 1.22 : 1);
-    camera.position.copy(target).addScaledVector(dirv, 13.2 * k); camera.lookAt(target); camera.updateProjectionMatrix();
+    let dist = 13.2 * k;
+    for (let i = 0; i < 6; i++) {                       // back the camera off until nothing is cut by the frame edge
+      camera.position.copy(target).addScaledVector(dirv, dist); camera.lookAt(target); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+      let m = 0; for (const p of fitPts) { fitV.copy(p).project(camera); m = Math.max(m, Math.abs(fitV.x), Math.abs(fitV.y)); }
+      if (m <= 0.86) break; dist *= 1 + (m - 0.86) * 0.95;
+    }
   };
   const ro = new ResizeObserver(resize); ro.observe(host); resize();
   const ptr = { x: 0, y: 0 }; const onMove = e => { ptr.x = e.clientX / window.innerWidth - 0.5; ptr.y = e.clientY / window.innerHeight - 0.5; };

@@ -3,6 +3,8 @@ import { useReducedMotion } from 'framer-motion';
 import { createHeroScene } from './scene';
 
 const KEY = 'forno-hero-intro';
+// soften the canvas edges so nothing ever shows a hard frame line against the page
+const EDGE_FADE = { WebkitMaskImage: 'radial-gradient(ellipse 72% 70% at 50% 50%, #000 62%, transparent 100%)', maskImage: 'radial-gradient(ellipse 72% 70% at 50% 50%, #000 62%, transparent 100%)' };
 const seen = () => { try { return sessionStorage.getItem(KEY) === '1'; } catch { return false; } };
 const mark = () => { try { sessionStorage.setItem(KEY, '1'); } catch { /* storage blocked */ } };
 
@@ -20,7 +22,7 @@ export default function HeroCanvas({ onCue }) {
   if (failed) return <img src="/img/hero-board.webp" alt="Wood-fired pizza on a board with tomatoes, basil and chilli" className="h-full w-full object-contain" />;
   return (
     <div className="relative h-full w-full">
-      <div ref={host} className="absolute inset-0" role="img" aria-label="A pizza being made: dough, tomato sauce, melted cheese, tomato, basil and chilli on a wooden board, with steam rising" />
+      <div ref={host} className="absolute inset-0" style={EDGE_FADE} role="img" aria-label="A pizza being made: dough, tomato sauce, melted cheese, tomato, basil and chilli on a wooden board, with steam rising" />
       {!done && <button onClick={() => api.current?.skip()} className="absolute bottom-[14%] right-[12%] z-10 rounded-full bg-white/10 px-4 py-2 text-xs font-semibold text-cream ring-1 ring-white/20 backdrop-blur transition hover:bg-white/20">Skip intro</button>}
     </div>
   );

@@ -104,7 +104,7 @@ export function Toast() {
   const { msg, n, bag } = useSelector(s => s.toast); const d = useDispatch();
   useEffect(() => { if (!msg) return; const t = setTimeout(() => d(show('')), 2400); return () => clearTimeout(t); }, [n]); // eslint-disable-line
   return (
-    <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-6 left-1/2 z-[80] -translate-x-1/2">
+    <div role="status" aria-live="polite" className="toast-dock pointer-events-none fixed bottom-6 left-1/2 z-[80] -translate-x-1/2">
       <AnimatePresence>{msg && <motion.div key={n} initial={{ y: 30, opacity: 0, scale: .95 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 20, opacity: 0 }} transition={{ duration: .4, ease }} className="pointer-events-auto flex items-center gap-3 rounded-full bg-ink px-5 py-3 text-sm font-medium text-cream shadow-2xl">
         <span className="h-2 w-2 rounded-full bg-fire" />{msg}{bag && <button onClick={() => d(toggle(true))} className="font-bold text-ember">View bag</button>}</motion.div>}</AnimatePresence>
     </div>

@@ -43,3 +43,33 @@ h1,h2,h3,.font-display{font-family:'Bricolage Grotesque',system-ui,sans-serif;le
   .bld-prev { height: calc(100dvh - 72px - 76px); width: auto; padding: 0; align-self: flex-start; }
   .bld-ctrl { border-top: 0; padding-top: 4px; padding-bottom: 96px; }
 }
+
+/* ---------- iOS only: liquid glass tab bar (components/LiquidTabBar.jsx) ---------- */
+.lg-bar { position: fixed; z-index: 55; display: flex; align-items: center; gap: 10px; pointer-events: none;
+  left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); }
+.lg-bar > * { pointer-events: auto; }
+.lg-glass { position: relative; border-radius: 999px; -webkit-backdrop-filter: blur(22px) saturate(190%); backdrop-filter: blur(22px) saturate(190%);
+  box-shadow: inset 0 1px .5px rgb(255 255 255 / .75), inset 0 -1px 1px rgb(255 255 255 / .18), inset 0 0 0 .5px rgb(255 255 255 / .35),
+    0 8px 28px rgb(0 0 0 / .22), 0 1px 3px rgb(0 0 0 / .12); }
+.lg-glass::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(120% 70% at 50% -15%, rgb(255 255 255 / .5), transparent 60%); mix-blend-mode: soft-light; }
+.lg-light .lg-glass { background: linear-gradient(180deg, rgb(255 255 255 / .72), rgb(255 255 255 / .5)); color: #1b1714; }
+.lg-dark .lg-glass { background: linear-gradient(180deg, rgb(255 255 255 / .16), rgb(255 255 255 / .05)); color: #fbf7f0; }
+.lg-pill { flex: 1; display: flex; height: 64px; padding: 0 5px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.lg-tab { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: 10.5px; font-weight: 600; letter-spacing: .01em; -webkit-tap-highlight-color: transparent; transition: color .2s; }
+.lg-tab.is-on { color: #ff5a1f; }
+.lg-label { line-height: 1; }
+.lg-lens { position: absolute; top: 5px; bottom: 5px; left: 0; border-radius: 999px; transform-origin: center; will-change: transform;
+  background: linear-gradient(180deg, rgb(255 255 255 / .6), rgb(255 255 255 / .22));
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / .95), inset 0 -2px 5px rgb(255 255 255 / .28), inset 0 0 0 .5px rgb(255 255 255 / .6), 0 4px 14px rgb(0 0 0 / .1);
+  transition: box-shadow .25s, background .25s; }
+.lg-dark .lg-lens { background: linear-gradient(180deg, rgb(255 255 255 / .28), rgb(255 255 255 / .08)); }
+.lg-lens.is-press { background: linear-gradient(180deg, rgb(255 255 255 / .32), rgb(255 255 255 / .06));
+  box-shadow: inset 0 1.5px 1.5px #fff, inset 0 -4px 10px rgb(255 255 255 / .35), inset 0 0 0 1px rgb(255 255 255 / .75),
+    inset 6px 0 10px -6px rgb(255 255 255 / .6), inset -6px 0 10px -6px rgb(255 255 255 / .6), 0 12px 28px rgb(0 0 0 / .22); }
+.lg-round { flex: none; display: grid; place-items: center; width: 64px; height: 64px; -webkit-tap-highlight-color: transparent; }
+.lg-badge { position: absolute; top: 9px; right: 9px; display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  background: #ff5a1f; color: #fff; font-size: 11px; font-weight: 700; }
+.has-tabbar body { padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
+.has-tabbar .toast-dock { bottom: calc(96px + env(safe-area-inset-bottom)); }
