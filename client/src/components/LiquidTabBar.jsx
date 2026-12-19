@@ -99,7 +99,7 @@ export function LiquidTabs({ variant = 'bar', className = '' }) {
   const dark = useTone(pill, [pathname]);
 
   return (
-    <div ref={pill} className={`lg-glass lg-tabs lg-${variant} ${dark ? 'on-dark' : 'on-light'} ${className}`} role="tablist" aria-label="Main sections"
+    <div ref={pill} className={`lg-glass lg-tabs lg-v-${variant} ${dark ? 'on-dark' : 'on-light'} ${className}`} role="tablist" aria-label="Main sections"
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
       {tabW > 0 && <motion.div aria-hidden className={`lg-lens ${press ? 'is-press' : ''}`}
         style={{ x: sx, width: tabW, scaleX: stretch, scaleY: squash, opacity: lensOpacity }} animate={{ scale: press ? (variant === 'bar' ? 1.16 : 1.1) : 1 }}
