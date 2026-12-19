@@ -33,7 +33,10 @@ export function createApp({ rzp } = {}) {
   const shop = shopRouter({ io, rzp: razor });
   app.post('/api/payments/webhook', express.raw({ type: 'application/json', limit: '1mb' }), webhookHandler(shop));
   app.use(express.json({ limit: '100kb' }));
-  app.get('/api/health', (_q, res) => res.json({ ok: true }));
+  // REVISION is written by the deploy pipeline (the git commit of this release); handy to confirm what is live.
+  const revFile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../REVISION');
+  const rev = fs.existsSync(revFile) ? fs.readFileSync(revFile, 'utf8').trim().slice(0, 40) : 'dev';
+  app.get('/api/health', (_q, res) => res.json({ ok: true, rev }));
   app.use('/api/auth', authRouter());
   app.use('/api', shop.router);
   app.use('/api', (_q, res) => res.status(404).json({ message: 'Not found' }));
