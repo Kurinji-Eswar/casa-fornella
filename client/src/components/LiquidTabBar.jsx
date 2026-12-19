@@ -29,34 +29,42 @@ const indexFor = p => p === '/' ? 0 : p.startsWith('/menu') ? 1 : p.startsWith('
  * under the bar to the first opaque background and checks how bright it is.
  */
 function useTone(ref, deps) {
-  const [dark, setDark] = useState(false);
-  useEffect(() => {
-    let raf = 0;
-    const lum = c => { const m = c.match(/[\d.]+/g); if (!m) return null; const [r, g, b, a = 1] = m.map(Number); return a < 0.35 ? null : (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
-    const check = () => {
-      raf = 0; const el = ref.current; if (!el) return;
-      const r = el.getBoundingClientRect(); let total = 0, n = 0;
-      for (const fx of [0.2, 0.5, 0.8]) {
-        // topmost-first paint stack under the point: the first thing with a visible background is what shows through the glass
-        let l = null;
-        for (const node of document.elementsFromPoint(r.left + r.width * fx, r.top + r.height / 2)) {
-          if (el.contains(node) || node.closest?.('.lg-bar')) continue;
-          if (node.tagName === 'CANVAS' || node.tagName === 'IMG' || node.tagName === 'VIDEO') { l = 0.3; break; }
-          const cs = getComputedStyle(node); l = lum(cs.backgroundColor);
-          if (l === null && cs.backgroundImage !== 'none' && !cs.backgroundImage.includes('radial')) l = 0.3;
-          if (l !== null) break;
-        }
-        total += l ?? 1; n++;
+  const [tone, setTone] = useState(null); // null = not measured yet: neutral glass, never a white flash
+  const lum = c => { const m = c.match(/[\d.]+/g); if (!m) return null; const [r, g, b, a = 1] = m.map(Number); return a < 0.35 ? null : (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
+  const measure = () => {
+    const el = ref.current; if (!el) return;
+    const r = el.getBoundingClientRect(); if (!r.width) return;
+    let total = 0, n = 0;
+    for (const fx of [0.2, 0.5, 0.8]) {
+      // topmost-first paint stack under the point: the first thing with a visible background is what shows through the glass
+      let l = null;
+      for (const node of document.elementsFromPoint(r.left + r.width * fx, r.top + r.height / 2)) {
+        if (el.contains(node) || node.closest?.('.lg-bar')) continue;
+        if (node === document.body || node === document.documentElement) break; // page not rendered here yet
+        if (node.tagName === 'CANVAS' || node.tagName === 'IMG' || node.tagName === 'VIDEO') { l = 0.3; break; }
+        const cs = getComputedStyle(node); l = lum(cs.backgroundColor);
+        if (l === null && cs.backgroundImage !== 'none' && !cs.backgroundImage.includes('radial')) l = 0.3;
+        if (l !== null) break;
       }
-      setDark(total / n < 0.5);
-    };
-    const q = () => { if (!raf) raf = requestAnimationFrame(check); };
-    const t = setTimeout(q, 120); q();
+      if (l !== null) { total += l; n++; }
+    }
+    if (!n) return; // nothing rendered behind the bar yet: keep the neutral glass
+    const next = total / n < 0.5 ? 'dark' : 'light';
+    setTone(t => t === next ? t : next);
+  };
+  // measure before the browser paints, then again as the new page finishes rendering
+  useLayoutEffect(() => { measure(); }); // eslint-disable-line
+  useEffect(() => {
+    let raf = 0; const q = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; measure(); }); };
+    const timers = [30, 150, 400, 900].map(t => setTimeout(q, t));
     window.addEventListener('scroll', q, { passive: true }); window.addEventListener('resize', q);
-    const id = setInterval(q, 1200);
-    return () => { clearTimeout(t); clearInterval(id); cancelAnimationFrame(raf); window.removeEventListener('scroll', q); window.removeEventListener('resize', q); };
+    const id = setInterval(q, 1000);
+    // re-measure the moment the page renders or changes (lazy pages, data arriving, intro finishing)
+    const mo = new MutationObserver(list => { if (list.some(m => m.type === 'childList')) measure(); else q(); }); const root = document.getElementById('root');
+    if (root) mo.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+    return () => { mo.disconnect(); timers.forEach(clearTimeout); clearInterval(id); cancelAnimationFrame(raf); window.removeEventListener('scroll', q); window.removeEventListener('resize', q); };
   }, deps); // eslint-disable-line
-  return dark;
+  return tone;
 }
 
 /**
@@ -96,10 +104,10 @@ export function LiquidTabs({ variant = 'bar', className = '' }) {
     if (TABS[i][0] !== pathname) nav(TABS[i][0]);
   };
   const cancel = () => { setPress(false); setHover(active); lensOpacity.set(active >= 0 ? 1 : 0); if (active >= 0) x.set(PAD + active * tabW); };
-  const dark = useTone(pill, [pathname]);
+  const tone = useTone(pill, [pathname]);
 
   return (
-    <div ref={pill} className={`lg-glass lg-tabs lg-v-${variant} ${dark ? 'on-dark' : 'on-light'} ${className}`} role="tablist" aria-label="Main sections"
+    <div ref={pill} className={`lg-glass lg-tabs lg-v-${variant} ${tone ? 'on-' + tone : 'on-auto'} ${className}`} role="tablist" aria-label="Main sections"
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
       {tabW > 0 && <motion.div aria-hidden className={`lg-lens ${press ? 'is-press' : ''}`}
         style={{ x: sx, width: tabW, scaleX: stretch, scaleY: squash, opacity: lensOpacity }} animate={{ scale: press ? (variant === 'bar' ? 1.16 : 1.1) : 1 }}
@@ -121,14 +129,14 @@ export function LiquidTabs({ variant = 'bar', className = '' }) {
 export default function LiquidTabBar() {
   const d = useDispatch(); const { pathname } = useLocation();
   const count = useSelector(s => s.cart.items.reduce((a, i) => a + i.qty, 0));
-  const round = useRef(null); const dark = useTone(round, [pathname]);
+  const round = useRef(null); const tone = useTone(round, [pathname]);
   useEffect(() => { document.documentElement.classList.add('has-tabbar'); return () => document.documentElement.classList.remove('has-tabbar'); }, []);
   return (
     <AnimatePresence>
       <motion.nav key="tabbar" aria-label="Tab bar" initial={{ y: 120, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 120, opacity: 0 }}
         transition={{ type: 'spring', stiffness: 380, damping: 34 }} className="lg-bar">
         <LiquidTabs variant="bar" />
-        <motion.button ref={round} whileTap={{ scale: 0.86 }} onClick={() => d(toggle(true))} aria-label={`Open bag, ${count} items`} className={`lg-glass lg-round ${dark ? 'on-dark' : 'on-light'}`}>
+        <motion.button ref={round} whileTap={{ scale: 0.86 }} onClick={() => d(toggle(true))} aria-label={`Open bag, ${count} items`} className={`lg-glass lg-round ${tone ? 'on-' + tone : 'on-auto'}`}>
           <ShoppingBag size={22} />
           {count > 0 && <span className="lg-badge">{count}</span>}
         </motion.button>
