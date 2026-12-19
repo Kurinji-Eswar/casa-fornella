@@ -33,5 +33,6 @@ export const config = {
   demo: env.DEMO_MODE === 'true' && !prod,
   admin: { email: (env.ADMIN_EMAIL || '').toLowerCase(), password: env.ADMIN_PASSWORD || '', name: env.ADMIN_NAME || 'Casa Fornella Admin' },
   trustProxy: env.TRUST_PROXY === 'true',
+  cookieSecure: env.COOKIE_SECURE ? env.COOKIE_SECURE === 'true' : prod && (env.CLIENT_ORIGIN || '').startsWith('https://'),
 };
 export const paymentsLive = () => Boolean(config.rzp.keyId && config.rzp.keySecret);
